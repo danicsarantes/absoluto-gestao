@@ -60,6 +60,7 @@
     <button data-t="vistoria">Vistoria</button>
     <button data-t="manut">Manutenção</button>
     <button data-t="passagem">Passagem</button>
+    <button data-t="manuais">Manuais</button>
   </nav>
   <main>
     <section id="saida">
@@ -128,6 +129,11 @@
       </div>
       <div id="pass-lista"></div>
     </section>
+    <section id="manuais" hidden>
+      <h2>Manuais</h2>
+      <p style="color:var(--mut);font-size:14px;margin:0 0 12px">Como funciona cada parte do processo. Só o admin edita.</p>
+      <div id="manuais-lista"></div>
+    </section>
   </main>
 </div>
 
@@ -173,6 +179,7 @@ async function iniciar(){
     await sb.auth.signOut();mostrarLogin();return;
   }
   me=user.id;
+  isAdmin=perfil.perfil==='admin';
   $('tela-login').hidden=true;$('tela-app').hidden=false;$('sair').hidden=false;
   ['saida-suite','limpeza-suite','vist-suite','m-suite'].forEach(id=>$(id).innerHTML=SUITES.map(s=>`<option>${s}</option>`).join(''));
   ['saida-data','limpeza-data','pass-data'].forEach(id=>$(id).value=hoje());
@@ -180,6 +187,20 @@ async function iniciar(){
   show('saida');
 }
 function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$('sair').hidden=true}
+
+/* ---------- manuais ---------- */
+let isAdmin=false;
+const MANUAIS=[['jornada','Jornada do cliente'],['limpeza-suite','Limpeza da suíte'],['faxina','Faxina da suíte'],['vistoria-mensal','Vistoria mensal']];
+function escMan(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function renderManuais(){
+  const {data}=await sb.from('manuais').select('slug,conteudo');
+  const m=Object.fromEntries((data||[]).map(r=>[r.slug,r.conteudo]));
+  $('manuais-lista').innerHTML=MANUAIS.map(([k,t])=>`<div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px"><h3 style="margin:0 0 8px;font-size:15px">${t}</h3><textarea id="man-${k}" rows="8" style="width:100%;font:inherit;padding:8px" ${isAdmin?'':'disabled'}>${escMan(m[k]||'')}</textarea>${isAdmin?`<div style="margin-top:8px"><button onclick="salvarManual('${k}')" style="background:var(--red);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer">Salvar</button></div>`:''}</div>`).join('');
+}
+async function salvarManual(k){
+  const {error}=await sb.from('manuais').upsert({slug:k,conteudo:$('man-'+k).value,atualizado_em:new Date().toISOString()});
+  alert(error?'Erro ao salvar: '+error.message:'Salvo.');
+}
 
 /* ---------- navegação ---------- */
 function show(t){
@@ -189,6 +210,7 @@ function show(t){
   if(t==='vistoria')renderVist();
   if(t==='manut')renderManut();
   if(t==='passagem')renderPassagem();
+  if(t==='manuais')renderManuais();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 
