@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absoluto Motel – Gestão</title>
+<style>
+  :root{--red:#b3202a;--bg:#f6f4f2;--card:#fff;--txt:#222;--mut:#777;--line:#e2dcd8}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{background:var(--red);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+  header h1{margin:0;font-size:18px}
+  header button{background:transparent;color:#fff;border:1px solid #fff;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
+  nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
+  nav button{border:1px solid var(--line);background:#fff;padding:8px 12px;border-radius:20px;white-space:nowrap;cursor:pointer;font-size:14px}
+  nav button.on{background:var(--red);color:#fff;border-color:var(--red)}
+  main{padding:14px;max-width:720px;margin:0 auto}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  h2{font-size:16px;margin:0 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .row label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);flex:1;min-width:120px}
+  select,input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--txt)}
+  button.primary{background:var(--red);color:#fff;border:0;padding:10px 14px;border-radius:6px;cursor:pointer;font-size:14px}
+  button.sec{background:#fff;border:1px solid var(--line);padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px}
+  .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}
+  .item input{margin-top:3px;transform:scale(1.2)}
+  .prog{font-size:13px;color:var(--mut);margin:8px 0}
+  .card{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;font-size:14px}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:12px;background:#eee;margin:2px 4px 0 0}
+  .aberto{background:#fde2e2}.conserto{background:#fff0c2}.resolvido{background:#dff3df}
+  .msg{font-size:13px;color:#1d6b2b;min-height:18px;margin-top:8px}
+  .erro{color:#b3202a}
+  .login{max-width:360px;margin:40px auto}
+  .login input{width:100%;margin-bottom:10px}
+  .login button{width:100%}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Absoluto Motel</h1>
+  <button id="sair" hidden onclick="sair()">Sair</button>
+</header>
+
+<div id="tela-login" class="login" hidden>
+  <section>
+    <h2>Entrar</h2>
+    <input id="l-email" type="email" placeholder="Seu e-mail" autocomplete="username">
+    <input id="l-senha" type="password" placeholder="Sua senha" autocomplete="current-password">
+    <button class="primary" onclick="entrar()">Entrar</button>
+    <div class="msg erro" id="l-msg"></div>
+    <p style="font-size:13px;color:var(--mut)">Esqueceu a senha? <a href="#" onclick="esqueci();return false">Receber link por e-mail</a></p>
+  </section>
+</div>
+
+<div id="tela-app" hidden>
+  <nav>
+    <button data-t="saida" class="on">Saída</button>
+    <button data-t="limpeza">Limpeza</button>
+    <button data-t="vistoria">Vistoria</button>
+    <button data-t="manut">Manutenção</button>
+    <button data-t="passagem">Passagem</button>
+  </nav>
+  <main>
+    <section id="saida">
+      <h2>Checklist de saída do cliente</h2>
+      <div class="row">
+        <label>Suíte <select id="saida-suite"></select></label>
+        <label>Data <input type="date" id="saida-data"></label>
+      </div>
+      <div id="saida-lista"></div>
+      <div class="prog" id="saida-prog"></div>
+    </section>
+
+    <section id="limpeza" hidden>
+      <h2>Checklist de limpeza da suíte</h2>
+      <div class="row">
+        <label>Suíte <select id="limpeza-suite"></select></label>
+        <label>Data <input type="date" id="limpeza-data"></label>
+      </div>
+      <div id="limpeza-lista"></div>
+      <div class="prog" id="limpeza-prog"></div>
+    </section>
+
+    <section id="vistoria" hidden>
+      <h2>Vistoria mensal</h2>
+      <div class="row">
+        <label>Suíte <select id="vist-suite"></select></label>
+        <label>Mês <input type="month" id="vist-mes"></label>
+      </div>
+      <div id="vist-lista"></div>
+      <div class="row" style="margin-top:12px"><button class="primary" onclick="salvarVistoria()">Salvar vistoria</button></div>
+      <div class="msg" id="vist-msg"></div>
+    </section>
+
+    <section id="manut" hidden>
+      <h2>Lista de manutenção (única)</h2>
+      <div class="row">
+        <label>Suíte ou área <select id="m-suite"></select></label>
+        <label>Turno <select id="m-turno"><option>Dia</option><option>Noite</option></select></label>
+      </div>
+      <div class="row"><label>O que quebrou <input type="text" id="m-oq" placeholder="Ex.: teto solar não abre"></label></div>
+      <div class="row">
+        <label>Responsável <input type="text" id="m-resp" placeholder="Sergio ou terceiro"></label>
+        <label>Previsão de conserto <input type="date" id="m-prev"></label>
+        <label>Custo (R$) <input type="text" id="m-custo"></label>
+      </div>
+      <div class="row"><button class="primary" onclick="addManut()">Registrar chamado</button></div>
+      <div class="msg" id="m-msg"></div>
+      <div class="row" style="margin-top:12px">
+        <label>Mostrar
+          <select id="f-status" onchange="renderManut()">
+            <option value="abertos">Abertos e em conserto</option>
+            <option value="todos">Todos</option>
+            <option value="resolvido">Resolvidos</option>
+          </select>
+        </label>
+      </div>
+      <div id="manut-lista"></div>
+    </section>
+
+    <section id="passagem" hidden>
+      <h2>Passagem de turno</h2>
+      <p style="font-size:13px;color:var(--mut);margin-top:0">Mostra só os problemas registrados no turno escolhido.</p>
+      <div class="row">
+        <label>Data <input type="date" id="pass-data" onchange="renderPassagem()"></label>
+        <label>Turno <select id="pass-turno" onchange="renderPassagem()"><option>Dia</option><option>Noite</option></select></label>
+      </div>
+      <div id="pass-lista"></div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='https://dqogfqpbsqqsmjrkievx.supabase.co';
+const SB_KEY='sb_publishable_9IffqSjnwiB9V5DoIk5KoQ_hAYhegpC';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const SUITES=['101','102','103','104','105','106','107','108','109','110','116','117','118','119'];
+const CHK={
+  saida:['Conferir consumo: frigobar, produtos do carrinho e produtos em cima do balcão. Se houve consumo, cobrar do cliente.','Verificar se há algo quebrado ou danificado na suíte (se houver, registrar na manutenção).','Recolher o lixo.','Arrumar a cama com 2 travesseiros.','Depois da limpeza: repor a suíte e lançar a reposição no Ecxus.'],
+  limpeza:['Frigobar: limpar por dentro e pela frente (produtos já retirados na conferência).','Banheira: colocar produto para agir e lavar depois.','Área molhada (box, chuveiro, ralo, vaso, pia): produto clorado e fibra branca.','Colchão: limpar, virar e conferir o estrado.','Móveis e detalhes: cadeira, poltrona, cabeceira, criado, mesa, telefone, controles, maçaneta e secador. Cadeira erótica e pole dance também.','TV: só pano úmido e pano seco, sem produto.','Piso: borrifar clorado e depois passar desinfetante.','Organização: cama arrumada, bancada organizada, teia de aranha retirada.'],
+  vistoria:['Luzes, uma por uma, conforme a numeração da suíte.','TV, ar-condicionado, frigobar, telefone e controle.','Sauna, teto solar e luz da banheira (quando a suíte tiver).','Portão da garagem e luz de emergência.','Limpeza geral: paredes, box, ralos e cantos.']
+};
+const STATUS=['aberto','em conserto','resolvido'];
+let me=null;
+const $=id=>document.getElementById(id);
+const hoje=()=>new Date().toISOString().slice(0,10);
+const mes=()=>hoje().slice(0,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- login ---------- */
+async function entrar(){
+  $('l-msg').textContent='';
+  const {error}=await sb.auth.signInWithPassword({email:$('l-email').value.trim(),password:$('l-senha').value});
+  if(error){$('l-msg').textContent='E-mail ou senha incorretos.';return}
+  await iniciar();
+}
+async function esqueci(){
+  const email=$('l-email').value.trim();
+  if(!email){$('l-msg').textContent='Digite seu e-mail primeiro.';return}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href});
+  $('l-msg').textContent=error?'Não foi possível enviar agora.':'Se o e-mail estiver cadastrado, você recebe o link.';
+}
+async function sair(){await sb.auth.signOut();location.reload()}
+
+async function iniciar(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){mostrarLogin();return}
+  const {data:perfil}=await sb.from('perfis').select('nome,perfil').eq('user_id',user.id).maybeSingle();
+  if(!perfil){
+    $('l-msg').textContent='Seu usuário ainda não tem acesso. Peça à gestão para liberar.';
+    await sb.auth.signOut();mostrarLogin();return;
+  }
+  me=user.id;
+  $('tela-login').hidden=true;$('tela-app').hidden=false;$('sair').hidden=false;
+  ['saida-suite','limpeza-suite','vist-suite','m-suite'].forEach(id=>$(id).innerHTML=SUITES.map(s=>`<option>${s}</option>`).join(''));
+  ['saida-data','limpeza-data','pass-data'].forEach(id=>$(id).value=hoje());
+  $('vist-mes').value=mes();
+  show('saida');
+}
+function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$('sair').hidden=true}
+
+/* ---------- navegação ---------- */
+function show(t){
+  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==t);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(t==='saida'||t==='limpeza')renderChk(t);
+  if(t==='vistoria')renderVist();
+  if(t==='manut')renderManut();
+  if(t==='passagem')renderPassagem();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+
+/* ---------- checklists (saída e limpeza) ---------- */
+async function renderChk(tipo){
+  const suite=$(tipo+'-suite').value, data=$(tipo+'-data').value||hoje();
+  const {data:reg}=await sb.from('checklist_registros').select('itens_feitos').eq('tipo',tipo).eq('suite',suite).eq('data',data).maybeSingle();
+  const marc=reg?.itens_feitos||[];
+  $(tipo+'-lista').innerHTML=CHK[tipo].map((t,i)=>`<label class="item"><input type="checkbox" data-tipo="${tipo}" data-i="${i}" ${marc.includes(i)?'checked':''}><span>${esc(t)}</span></label>`).join('');
+  $(tipo+'-prog').textContent=`${marc.length} de ${CHK[tipo].length} itens feitos`;
+}
+document.addEventListener('change',async e=>{
+  const c=e.target;
+  if(c.type==='checkbox'&&c.dataset.tipo){
+    const tipo=c.dataset.tipo, suite=$(tipo+'-suite').value, data=$(tipo+'-data').value||hoje();
+    const {data:reg}=await sb.from('checklist_registros').select('itens_feitos').eq('tipo',tipo).eq('suite',suite).eq('data',data).maybeSingle();
+    const arr=reg?.itens_feitos||[]; const i=+c.dataset.i;
+    const novo=c.checked?[...new Set([...arr,i])]:arr.filter(x=>x!==i);
+    await sb.from('checklist_registros').upsert({tipo,suite,data,itens_feitos:novo,feito_por:me},{onConflict:'tipo,suite,data'});
+    renderChk(tipo);
+  }
+});
+['saida','limpeza'].forEach(t=>{
+  $(t+'-suite').onchange=()=>renderChk(t);
+  $(t+'-data').onchange=()=>renderChk(t);
+});
+
+/* ---------- vistoria ---------- */
+async function renderVist(){
+  const suite=$('vist-suite').value, m=$('vist-mes').value||mes();
+  const {data:reg}=await sb.from('vistorias').select('itens').eq('suite',suite).eq('mes',m).maybeSingle();
+  const vals=reg?.itens||{};
+  $('vist-lista').innerHTML=CHK.vistoria.map((t,i)=>`<div class="item"><span style="flex:1">${esc(t)}</span><select data-v="${i}"><option value="">—</option><option ${vals[i]==='OK'?'selected':''}>OK</option><option ${vals[i]==='Problema'?'selected':''}>Problema</option></select></div>`).join('');
+  $('vist-msg').textContent='';
+}
+$('vist-suite').onchange=renderVist;
+$('vist-mes').onchange=renderVist;
+async function salvarVistoria(){
+  const suite=$('vist-suite').value, m=$('vist-mes').value||mes();
+  const vals={};
+  document.querySelectorAll('[data-v]').forEach(sel=>{if(sel.value)vals[sel.dataset.v]=sel.value});
+  await sb.from('vistorias').upsert({suite,mes:m,itens:vals,feito_por:me},{onConflict:'suite,mes'});
+  let novos=0;
+  for(let i=0;i<CHK.vistoria.length;i++){
+    if(vals[i]!=='Problema')continue;
+    const descricao='Vistoria: '+CHK.vistoria[i];
+    const {data:abertos}=await sb.from('chamados').select('id').eq('suite',suite).eq('descricao',descricao).neq('status','resolvido');
+    if(abertos&&abertos.length)continue;
+    await sb.from('chamados').insert({suite,descricao,turno:null,responsavel:'',origem:'vistoria',registrado_por:me});
+    novos++;
+  }
+  $('vist-msg').textContent=`Vistoria salva. ${novos} chamado(s) enviado(s) para a manutenção.`;
+}
+
+/* ---------- manutenção ---------- */
+async function addManut(){
+  const descricao=$('m-oq').value.trim();
+  if(!descricao){$('m-msg').textContent='Descreva o que quebrou.';return}
+  const {error}=await sb.from('chamados').insert({
+    suite:$('m-suite').value,descricao,turno:$('m-turno').value,
+    responsavel:$('m-resp').value.trim(),previsao:$('m-prev').value||null,
+    custo:$('m-custo').value?Number($('m-custo').value.replace(',','.')):null,
+    origem:'manual',registrado_por:me
+  });
+  if(error){$('m-msg').textContent='Não foi possível registrar. Tente de novo.';return}
+  $('m-oq').value='';$('m-prev').value='';$('m-custo').value='';
+  $('m-msg').textContent='Chamado registrado.';
+  renderManut();
+}
+async function mudarStatus(id,atual){
+  const novo=STATUS[(STATUS.indexOf(atual)+1)%STATUS.length];
+  await sb.from('chamados').update({status:novo,atualizado_em:new Date().toISOString()}).eq('id',id);
+  renderManut();renderPassagem();
+}
+function cardItem(x){
+  const cls=x.status==='aberto'?'aberto':x.status==='em conserto'?'conserto':'resolvido';
+  return `<div class="card"><div><b>${esc(x.suite)}</b> – ${esc(x.descricao)}</div>
+  <div style="margin-top:6px"><span class="tag ${cls}">${esc(x.status)}</span><span class="tag">${esc(x.turno||'—')} · ${esc(x.data)}</span>${x.responsavel?`<span class="tag">${esc(x.responsavel)}</span>`:''}${x.previsao?`<span class="tag">previsão ${esc(x.previsao)}</span>`:''}${x.custo!=null?`<span class="tag">R$ ${esc(x.custo)}</span>`:''}</div>
+  <div style="margin-top:6px"><button class="sec" onclick="mudarStatus(${x.id},'${esc(x.status)}')">Avançar status</button></div></div>`;
+}
+async function renderManut(){
+  const f=$('f-status').value;
+  const {data}=await sb.from('chamados').select('*').order('suite');
+  const lista=(data||[]).filter(x=>f==='todos'||(f==='abertos'?x.status!=='resolvido':x.status==='resolvido'));
+  $('manut-lista').innerHTML=lista.length?lista.map(cardItem).join(''):'<p style="color:var(--mut);font-size:14px">Nenhum chamado nesta visão.</p>';
+}
+async function renderPassagem(){
+  if(!$('pass-data').value)$('pass-data').value=hoje();
+  const {data}=await sb.from('chamados').select('*').eq('data',$('pass-data').value).eq('turno',$('pass-turno').value);
+  $('pass-lista').innerHTML=(data&&data.length)?data.map(cardItem).join(''):'<p style="color:var(--mut);font-size:14px">Nenhum problema registrado neste turno.</p>';
+}
+
+/* ---------- início ---------- */
+sb.auth.onAuthStateChange((evt)=>{if(evt==='SIGNED_OUT')mostrarLogin()});
+iniciar().catch(()=>mostrarLogin());
+</script>
+</body>
+</html>
