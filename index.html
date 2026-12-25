@@ -38,6 +38,14 @@
   .login input{width:100%;margin-bottom:10px}
   .login button{width:100%}
   [hidden]{display:none!important}
+.man-box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.man-box>summary{font-weight:600;font-size:16px;cursor:pointer}
+.man-sec{border:1px solid var(--line);border-radius:8px;margin:10px 0;background:#fcfaf9}
+.man-sec>summary{padding:10px 12px;font-weight:600;font-size:14px;cursor:pointer}
+.man-corpo{padding:0 12px 10px;font-size:14px;line-height:1.5}
+.man-corpo ul,.man-corpo ol{padding-left:20px;margin:6px 0}
+.man-corpo li{margin-bottom:4px}
+.man-linha{font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -195,16 +203,38 @@ function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$
 
 /* ---------- manuais ---------- */
 let isAdmin=false;
-const MANUAIS=[['jornada','Jornada do cliente'],['limpeza-suite','Limpeza da suíte'],['faxina','Faxina da suíte'],['vistoria-mensal','Vistoria mensal']];
+const MANUAIS=[['recepcao','Manual da Recepção'],['jornada','Jornada do cliente'],['limpeza-suite','Limpeza da suíte'],['faxina','Faxina da suíte'],['vistoria-mensal','Vistoria mensal']];
+let MANDATA={};
 function escMan(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtMan(txt){
+  if(!txt.trim())return '<p style="color:var(--mut);font-size:14px">Ainda sem conteúdo.</p>';
+  const inl=t=>escMan(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  let h='',lista='';
+  const fecha=()=>{if(lista){h+=`</${lista}>`;lista=''}};
+  for(const raw of txt.split('\n')){
+    const l=raw.trim();
+    if(!l){fecha();continue}
+    let m;
+    if(l.startsWith('## ')){fecha();h+=`<details class="man-sec"><summary>${inl(l.slice(3))}</summary><div class="man-corpo">`;h=h;continue}
+    if(l==='---'){fecha();h+='</div></details>';continue}
+    if(l.startsWith('- ')){if(lista!=='ul'){fecha();h+='<ul>';lista='ul'}h+=`<li>${inl(l.slice(2))}</li>`;continue}
+    if((m=l.match(/^\d+\.\s+(.*)/))){if(lista!=='ol'){fecha();h+='<ol>';lista='ol'}h+=`<li>${inl(m[1])}</li>`;continue}
+    if(l.startsWith('|')){fecha();const c=l.split('|').slice(1,-1).map(x=>x.trim());if(c.every(x=>/^-+$/.test(x)))continue;h+=`<div class="man-linha">${c.map(inl).join(' · ')}</div>`;continue}
+    fecha();h+=`<p>${inl(l)}</p>`;
+  }
+  fecha();return h;
+}
 async function renderManuais(){
   const {data}=await sb.from('manuais').select('slug,conteudo');
-  const m=Object.fromEntries((data||[]).map(r=>[r.slug,r.conteudo]));
-  $('manuais-lista').innerHTML=MANUAIS.map(([k,t])=>`<div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px"><h3 style="margin:0 0 8px;font-size:15px">${t}</h3><textarea id="man-${k}" rows="8" style="width:100%;font:inherit;padding:8px" ${isAdmin?'':'disabled'}>${escMan(m[k]||'')}</textarea>${isAdmin?`<div style="margin-top:8px"><button onclick="salvarManual('${k}')" style="background:var(--red);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer">Salvar</button></div>`:''}</div>`).join('');
+  MANDATA=Object.fromEntries((data||[]).map(r=>[r.slug,r.conteudo]));
+  $('manuais-lista').innerHTML=MANUAIS.map(([k,t])=>`<details class="man-box"><summary>${t}</summary><div id="man-ver-${k}">${fmtMan(MANDATA[k]||'')}</div>${isAdmin?`<div style="margin-top:10px"><button class="sec" onclick="editarManual('${k}')">Editar</button></div><div id="man-edit-${k}" hidden><textarea id="man-${k}" rows="14" style="width:100%;font:inherit;padding:8px;margin-top:8px">${escMan(MANDATA[k]||'')}</textarea><div style="margin-top:8px"><button onclick="salvarManual('${k}')" style="background:var(--red);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer">Salvar</button></div></div>`:''}</details>`).join('');
 }
+function editarManual(k){const e=$('man-edit-'+k);e.hidden=!e.hidden}
 async function salvarManual(k){
-  const {error}=await sb.from('manuais').upsert({slug:k,conteudo:$('man-'+k).value,atualizado_em:new Date().toISOString()});
+  const titulo=(MANUAIS.find(x=>x[0]===k)||[k,k])[1];
+  const {error}=await sb.from('manuais').upsert({slug:k,titulo,conteudo:$('man-'+k).value,atualizado_em:new Date().toISOString()});
   alert(error?'Erro ao salvar: '+error.message:'Salvo.');
+  if(!error)renderManuais();
 }
 
 /* ---------- navegação ---------- */
