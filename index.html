@@ -203,7 +203,7 @@ function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$
 
 /* ---------- manuais ---------- */
 let isAdmin=false;
-const MANUAIS=[['recepcao','Manual da Recepção'],['jornada','Jornada do cliente'],['limpeza-suite','Limpeza da suíte'],['faxina','Faxina da suíte'],['vistoria-mensal','Vistoria mensal']];
+const MANUAIS=[['recepcao','Manual da Recepção'],['camareiras','Manual das Camareiras'],['faxina','Manual da Faxina das Suítes'],['jornada','Jornada do Cliente'],['vistoria-mensal','Vistoria mensal']];
 let MANDATA={};
 function escMan(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmtMan(txt){
