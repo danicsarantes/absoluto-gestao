@@ -138,6 +138,20 @@
         <label>Data <input type="date" id="pass-data" onchange="renderPassagem()"></label>
         <label>Turno <select id="pass-turno" onchange="renderPassagem()"><option>Dia</option><option>Noite</option></select></label>
       </div>
+      <div id="pass-anterior" style="margin-bottom:12px"></div>
+      <div class="card" id="pass-form-box">
+        <div style="font-weight:600;margin-bottom:8px">Nova passagem</div>
+        <div class="row">
+          <label>Quem sai <input type="text" id="pf-sai"></label>
+          <label>Quem entra <input type="text" id="pf-entra"></label>
+        </div>
+        <div id="pf-perguntas"></div>
+        <div class="row" style="margin-top:10px"><label>Pendências para o próximo turno <textarea id="pf-pend" rows="3" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px"></textarea></label></div>
+        <div class="row"><label>Fotos dos cadernos de locação e de consumo (pelo menos 1)<input type="file" id="pf-fotos" accept="image/*" multiple></label></div>
+        <div class="row"><button class="primary" id="pf-enviar" onclick="salvarPassagem()">Enviar passagem</button></div>
+        <div class="msg" id="pf-msg"></div>
+      </div>
+      <h3 style="font-size:15px;color:var(--green);margin:16px 0 8px">Problemas registrados neste turno</h3>
       <div id="pass-lista"></div>
     </section>
     <section id="manuais" hidden>
@@ -340,10 +354,80 @@ async function renderManut(){
   const lista=(data||[]).filter(x=>f==='todos'||(f==='abertos'?x.status!=='resolvido':x.status==='resolvido'));
   $('manut-lista').innerHTML=lista.length?lista.map(cardItem).join(''):'<p style="color:var(--mut);font-size:14px">Nenhum chamado nesta visão.</p>';
 }
+const PASS_Q=[
+  ['suite_parada','Suíte parada ou com problema novo? (os conhecidos ficam na lista de manutenção)'],
+  ['suite_suja','Ficou suíte suja para o próximo turno?'],
+  ['troco','Os R$ 500 de troco foram passados?'],
+  ['enxoval','Faltou enxoval ou tem peça danificada/manchada?'],
+  ['em_falta','Algum item está acabando ou em falta?'],
+  ['vencido','Algum item vencido? (qual e quantidade)'],
+  ['ecxus','Produto lançado errado no Ecxus? (lançado, consumido e suíte)'],
+  ['ocorrencia','Reclamação de cliente, quebra ou algo fora do normal? (o que foi feito)'],
+  ['encerramento','O encerramento do turno ficou completo?']
+];
+function montarPerguntasPassagem(){
+  $('pf-perguntas').innerHTML=PASS_Q.map(([k,t])=>`<div class="item" style="flex-direction:column;gap:6px"><span>${esc(t)}</span><div><label><input type="radio" name="pq-${k}" value="Sim"> Sim</label> &nbsp; <label><input type="radio" name="pq-${k}" value="Não"> Não</label></div><input type="text" id="pd-${k}" placeholder="Descreva, se necessário"></div>`).join('');
+}
+function turnoAnterior(data,turno){
+  if(turno==='Noite')return {data,turno:'Dia'};
+  const d=new Date(data+'T12:00:00'); d.setDate(d.getDate()-1);
+  return {data:d.toISOString().slice(0,10),turno:'Noite'};
+}
+function dataBR(d){return d.split('-').reverse().join('/')}
+function cardPassagemAnterior(p){
+  const linhas=PASS_Q.map(([k,t])=>{const r=p.respostas?.[k]||{};return `<div class="man-linha"><b>${esc(t)}</b><br>${esc(r.resp||'—')}${r.texto?' – '+esc(r.texto):''}</div>`}).join('');
+  const n=(p.fotos||[]).length;
+  return `<div class="card"><div style="font-weight:600;margin-bottom:6px">Passagem do turno anterior (${esc(p.turno)} de ${dataBR(p.data)})</div>
+    <div style="font-size:13px;margin-bottom:6px">Saiu: ${esc(p.sai)} · Entrou: ${esc(p.entra)}</div>${linhas}
+    <div class="man-linha"><b>Pendências</b><br>${esc(p.respostas?.pendencias||'—')}</div>
+    <div style="margin-top:6px"><span class="tag">${n} foto(s)</span>${isAdmin&&n?`<button class="sec" onclick="verFotosPassagem(${p.id})">Ver fotos</button><div id="fotos-${p.id}"></div>`:''}</div></div>`;
+}
+async function verFotosPassagem(id){
+  const {data}=await sb.from('passagens').select('fotos').eq('id',id).single();
+  const {data:links}=await sb.storage.from('passagem-fotos').createSignedUrls(data.fotos,3600);
+  $('fotos-'+id).innerHTML=(links||[]).map((l,i)=>`<div style="margin-top:6px"><a href="${l.signedUrl}" target="_blank">Foto ${i+1}</a></div>`).join('');
+}
 async function renderPassagem(){
   if(!$('pass-data').value)$('pass-data').value=hoje();
-  const {data}=await sb.from('chamados').select('*').eq('data',$('pass-data').value).eq('turno',$('pass-turno').value);
-  $('pass-lista').innerHTML=(data&&data.length)?data.map(cardItem).join(''):'<p style="color:var(--mut);font-size:14px">Nenhum problema registrado neste turno.</p>';
+  if(!$('pf-perguntas').innerHTML)montarPerguntasPassagem();
+  const dia=$('pass-data').value, turno=$('pass-turno').value;
+  const {data:problemas}=await sb.from('chamados').select('*').eq('data',dia).eq('turno',turno);
+  $('pass-lista').innerHTML=(problemas&&problemas.length)?problemas.map(cardItem).join(''):'<p style="color:var(--mut);font-size:14px">Nenhum problema registrado neste turno.</p>';
+  const ant=turnoAnterior(dia,turno);
+  const {data:pa}=await sb.from('passagens').select('*').eq('data',ant.data).eq('turno',ant.turno).maybeSingle();
+  $('pass-anterior').innerHTML=pa?cardPassagemAnterior(pa):`<p style="color:var(--mut);font-size:14px">Sem passagem registrada no turno anterior (${ant.turno} de ${dataBR(ant.data)}).</p>`;
+  const {data:atual}=await sb.from('passagens').select('id').eq('data',dia).eq('turno',turno).maybeSingle();
+  $('pf-enviar').disabled=!!atual;
+  $('pf-msg').textContent=atual?'Esta passagem já foi enviada.':'';
+}
+async function salvarPassagem(){
+  const dia=$('pass-data').value, turno=$('pass-turno').value, msg=$('pf-msg');
+  const sai=$('pf-sai').value.trim(), entra=$('pf-entra').value.trim();
+  if(!sai||!entra){msg.textContent='Preencha quem sai e quem entra.';return}
+  const respostas={};
+  for(const [k] of PASS_Q){
+    const r=document.querySelector(`input[name="pq-${k}"]:checked`);
+    if(!r){msg.textContent='Responda Sim ou Não em todas as perguntas.';return}
+    respostas[k]={resp:r.value,texto:$('pd-'+k).value.trim()};
+  }
+  respostas.pendencias=$('pf-pend').value.trim();
+  const arquivos=[...$('pf-fotos').files];
+  if(!arquivos.length){msg.textContent='Envie pelo menos uma foto dos cadernos.';return}
+  $('pf-enviar').disabled=true; msg.textContent='Enviando…';
+  const caminhos=[];
+  for(let i=0;i<arquivos.length;i++){
+    const f=arquivos[i], ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const caminho=`${dia}_${turno}/${Date.now()}_${i}.${ext}`;
+    const {error}=await sb.storage.from('passagem-fotos').upload(caminho,f,{contentType:f.type});
+    if(error){msg.textContent='Falha ao enviar a foto '+(i+1)+'. Tente de novo.';$('pf-enviar').disabled=false;return}
+    caminhos.push(caminho);
+  }
+  const {error}=await sb.from('passagens').insert({data:dia,turno,sai,entra,respostas,fotos:caminhos});
+  if(error){msg.textContent='Não foi possível salvar. Esse turno pode já ter uma passagem enviada.';$('pf-enviar').disabled=false;return}
+  PASS_Q.forEach(([k])=>{document.querySelectorAll(`input[name="pq-${k}"]`).forEach(r=>r.checked=false);$('pd-'+k).value=''});
+  $('pf-sai').value='';$('pf-entra').value='';$('pf-pend').value='';$('pf-fotos').value='';
+  await renderPassagem();
+  $('pf-msg').textContent='Passagem enviada.';
 }
 
 /* ---------- início ---------- */
