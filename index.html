@@ -71,6 +71,7 @@
     <button data-t="vistoria">Vistoria</button>
     <button data-t="manut">Manutenção</button>
     <button data-t="passagem">Passagem</button>
+    <button data-t="estoque">Estoque</button>
     <button data-t="relatorios">Relatórios</button>
     <button data-t="manuais">Manuais</button>
   </nav>
@@ -155,6 +156,22 @@
       <h3 style="font-size:15px;color:var(--green);margin:16px 0 8px">Problemas registrados neste turno</h3>
       <div id="pass-lista"></div>
     </section>
+    <section id="estoque" hidden>
+      <h2>Estoque – contagem mensal</h2>
+      <p style="font-size:13px;color:var(--mut);margin-top:0">Lance cada lote com quantidade e validade. Produto sem validade: deixe o campo em branco.</p>
+      <div class="row"><label>Mês <input type="month" id="est-mes" onchange="renderEstoque()"></label></div>
+      <div class="card">
+        <div class="row"><label>Produto <select id="est-prod"></select></label></div>
+        <div class="row">
+          <label>Quantidade <input type="number" id="est-qtd" min="0"></label>
+          <label>Validade <input type="date" id="est-val"></label>
+        </div>
+        <div class="row"><button class="primary" onclick="addLote()">Adicionar lote</button></div>
+        <div class="msg" id="est-msg"></div>
+      </div>
+      <div id="est-alertas"></div>
+      <div id="est-lista"></div>
+    </section>
     <section id="relatorios" hidden>
       <h2>Relatórios</h2>
       <p style="font-size:13px;color:var(--mut);margin-top:0">Respostas de todos os formulários, por período. Só o admin vê.</p>
@@ -231,8 +248,8 @@ function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$
 let isAdmin=false;
 let podeEditarManual=false;
 const ACESSO={
-  admin:['saida','limpeza','vistoria','manut','passagem','relatorios','manuais'],
-  recepcao:['vistoria','manut','passagem','manuais'],
+  admin:['saida','limpeza','vistoria','manut','passagem','estoque','relatorios','manuais'],
+  recepcao:['vistoria','manut','passagem','estoque','manuais'],
   camareira:['saida','limpeza','manut','manuais'],
   manutencao:['manut','manuais']
 };
@@ -279,6 +296,7 @@ function show(t){
   if(t==='manut')renderManut();
   if(t==='passagem')renderPassagem();
   if(t==='relatorios')renderRelatorios();
+  if(t==='estoque')renderEstoque();
   if(t==='manuais')renderManuais();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
@@ -399,6 +417,52 @@ async function verFotosPassagem(id){
   const {data:links}=await sb.storage.from('passagem-fotos').createSignedUrls(data.fotos,3600);
   $('fotos-'+id).innerHTML=(links||[]).map((l,i)=>`<div style="margin-top:6px"><a href="${l.signedUrl}" target="_blank">Foto ${i+1}</a></div>`).join('');
 }
+/* ---------- estoque (contagem mensal, lotes com validade) ---------- */
+const ESTOQUE_GRUPOS={
+  'Bebidas':['ACHOCOLATADO','AGUA COM GAS','AGUA DE COCO','AGUA MINERAL SEM GAS','AMSTEL','ANTARCTICA (LATA)','BRAHMA (LATA)','BUDWEISER (LATA)','BUDWEISER (LONG NECK/LATAO)','COCA COLA (LATA)','DEVASSA (LATA)','GUARANA (LATA)','HEINEKEN (LONG NECK)','ICE 51','KEEP COOLER','MICHELOB','RED BULL','SKOL (LATA)','SMIRNOFF ICE','SUCO'],
+  'Destilados e vinhos':['AURORA','CONCHA Y TORO (RESERVADO)','GATO NEGRO','LAMBRUSCO CELLA','OLD PARR (DOSE)','OLD PARR (GARRAFA) 1L','SALTON','VINHO PERGOLA','VODKA ABSOLUT (DOSE)','VODKA SMIRNOFF (DOSE)','WHITE HORSE (DOSE)','WHITE HORSE (GARRAFA) 500 ML'],
+  'Snack':['AMENDOIN','AZEITONA','BARRA DE CEREAIS','BATATA','BOMBOM','CHOCOLATE CHOKITO','CHOCOLATE PRESTIGIO','CHOCOLATE TALENTO','HALLS','TRIDENT'],
+  'Petiscos':['BATATA FRITA (PORCAO)','FRANGO A PASSARINHO (PORCAO)'],
+  'Eróticos':['CALCINHA SEXY','CREME DE MASSAGEM EVENZ','CREME EROTICO','FANTASIA EROTICA','GEL MASSAGEM - SACHE','LUBRIFICANTE','PRESERVATIVO'],
+  'Higiene':['ABSORVENTE','BARBEADOR','BOMBA RELAXANTE FRUTOS DA AMAZONIA','KIT DENTAL','KIT LOCCITANE','MOUSSE DE BANHO','MOUSSE DE BANHO EVENZ','PENTE','SABONETE INTIMO','SAIS DE BANHO','SAIS DE BANHO EVENZ','SHAMPOO/CONDICIONADOR','TOUCA']
+};
+function situacaoValidade(v){
+  if(!v)return '';
+  const dias=Math.round((new Date(v+'T12:00:00')-new Date(hoje()+'T12:00:00'))/86400000);
+  return dias<0?'vencido':dias<=30?'vence em breve':'';
+}
+async function renderEstoque(){
+  if(!$('est-mes').value)$('est-mes').value=mes();
+  if(!$('est-prod').options.length)$('est-prod').innerHTML=Object.entries(ESTOQUE_GRUPOS).map(([g,ps])=>`<optgroup label="${esc(g)}">${ps.map(p=>`<option>${esc(p)}</option>`).join('')}</optgroup>`).join('');
+  const {data}=await sb.from('estoque_lotes').select('*').eq('mes',$('est-mes').value).order('validade',{ascending:true,nullsFirst:false});
+  const lotes=data||[];
+  const alertas=lotes.filter(l=>situacaoValidade(l.validade));
+  $('est-alertas').innerHTML=alertas.length?`<div class="card"><b>Atenção à validade</b>${alertas.map(l=>`<div class="man-linha" style="${situacaoValidade(l.validade)==='vencido'?'color:#b3202a':''}">${esc(l.produto)} – ${l.quantidade} un. – ${situacaoValidade(l.validade)} (${dataBR(l.validade)})</div>`).join('')}</div>`:'';
+  $('est-lista').innerHTML=Object.entries(ESTOQUE_GRUPOS).map(([g,ps])=>{
+    const linhas=ps.map(p=>{
+      const ls=lotes.filter(l=>l.produto===p);
+      const total=ls.reduce((s,l)=>s+l.quantidade,0);
+      const detalhe=ls.map(l=>{const s=situacaoValidade(l.validade);return `<div style="margin-left:12px;${s==='vencido'?'color:#b3202a':''}">${l.quantidade} un. · ${l.validade?dataBR(l.validade):'sem validade'}${s?' ('+s+')':''} <button class="sec" onclick="apagarLote(${l.id})">Apagar</button></div>`}).join('');
+      return `<div class="man-linha"><b>${esc(p)}</b> – total ${total}${detalhe}</div>`;
+    }).join('');
+    return `<div class="card"><div style="font-weight:600">${esc(g)}</div>${linhas}</div>`;
+  }).join('');
+}
+async function addLote(){
+  const produto=$('est-prod').value, quantidade=parseInt($('est-qtd').value,10), validade=$('est-val').value||null, msg=$('est-msg');
+  if(!produto||isNaN(quantidade)||quantidade<0){msg.textContent='Informe a quantidade.';return}
+  const {error}=await sb.from('estoque_lotes').insert({mes:$('est-mes').value||mes(),produto,quantidade,validade});
+  if(error){msg.textContent='Não foi possível salvar. Tente de novo.';return}
+  $('est-qtd').value='';$('est-val').value='';msg.textContent='Lote adicionado.';
+  renderEstoque();
+}
+async function apagarLote(id){
+  if(!confirm('Apagar este lote?'))return;
+  const {error}=await sb.from('estoque_lotes').delete().eq('id',id);
+  if(error){$('est-msg').textContent='Não foi possível apagar.';return}
+  renderEstoque();
+}
+
 /* ---------- relatórios (só admin) ---------- */
 async function renderRelatorios(){
   if(!isAdmin)return;
