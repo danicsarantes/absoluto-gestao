@@ -5,13 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Absoluto Motel – Gestão</title>
 <style>
-  :root{--red:#c4161c;--green:#0f4a36;--bg:#fbf8f6;--card:#fff;--txt:#222;--mut:#6b6b6b;--line:#e8dfdb}
+  :root{--red:#950201;--red2:#F80004;--green:#053832;--green2:#147E30;--bg:#F3F3F1;--card:#fff;--txt:#222;--mut:#6b6b6b;--line:#dcd6d2}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
-  header{background:#fff;color:var(--txt);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--red)}
-  .marca{display:flex;flex-direction:column;align-items:flex-start;line-height:1}
-  .marca .nome{font-family:'Brush Script MT','Segoe Script','Comic Sans MS',cursive;font-size:30px;color:var(--red);font-weight:700}
-  .marca .motel{font-size:11px;letter-spacing:4px;color:var(--green);font-weight:700;margin-top:2px}
+  header{background:#fff;color:var(--txt);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--red2)}
+  header img.logo{height:46px;width:auto;display:block}
   header h1{margin:0;font-size:18px;color:var(--green)}
   header button{background:transparent;color:var(--green);border:1px solid var(--green);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px}
   nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
@@ -24,7 +22,7 @@
   .row label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);flex:1;min-width:120px}
   select,input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--txt)}
   button.primary{background:var(--red);color:#fff;border:0;padding:10px 14px;border-radius:6px;cursor:pointer;font-size:14px}
-  button.primary:hover{background:#a01218}
+  button.primary:hover{background:#6e0101}
   button.sec{background:#fff;border:1px solid var(--line);padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px}
   .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}
   .item input{margin-top:3px;transform:scale(1.2)}
@@ -38,19 +36,11 @@
   .login input{width:100%;margin-bottom:10px}
   .login button{width:100%}
   [hidden]{display:none!important}
-.man-box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
-.man-box>summary{font-weight:600;font-size:16px;cursor:pointer}
-.man-sec{border:1px solid var(--line);border-radius:8px;margin:10px 0;background:#fcfaf9}
-.man-sec>summary{padding:10px 12px;font-weight:600;font-size:14px;cursor:pointer}
-.man-corpo{padding:0 12px 10px;font-size:14px;line-height:1.5}
-.man-corpo ul,.man-corpo ol{padding-left:20px;margin:6px 0}
-.man-corpo li{margin-bottom:4px}
-.man-linha{font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
 <header>
-  <div class="marca"><span class="nome">Absoluto</span><span class="motel">MOTEL</span></div>
+  <img class="logo" src="logo.png" alt="Absoluto Motel">
   <h1 hidden>Absoluto Motel</h1>
   <button id="sair" hidden onclick="sair()">Sair</button>
 </header>
@@ -203,38 +193,16 @@ function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$
 
 /* ---------- manuais ---------- */
 let isAdmin=false;
-const MANUAIS=[['recepcao','Manual da Recepção'],['camareiras','Manual das Camareiras'],['faxina','Manual da Faxina das Suítes'],['jornada','Jornada do Cliente'],['vistoria-mensal','Vistoria mensal']];
-let MANDATA={};
+const MANUAIS=[['jornada','Jornada do cliente'],['limpeza-suite','Limpeza da suíte'],['faxina','Faxina da suíte'],['vistoria-mensal','Vistoria mensal']];
 function escMan(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function fmtMan(txt){
-  if(!txt.trim())return '<p style="color:var(--mut);font-size:14px">Ainda sem conteúdo.</p>';
-  const inl=t=>escMan(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
-  let h='',lista='';
-  const fecha=()=>{if(lista){h+=`</${lista}>`;lista=''}};
-  for(const raw of txt.split('\n')){
-    const l=raw.trim();
-    if(!l){fecha();continue}
-    let m;
-    if(l.startsWith('## ')){fecha();h+=`<details class="man-sec"><summary>${inl(l.slice(3))}</summary><div class="man-corpo">`;h=h;continue}
-    if(l==='---'){fecha();h+='</div></details>';continue}
-    if(l.startsWith('- ')){if(lista!=='ul'){fecha();h+='<ul>';lista='ul'}h+=`<li>${inl(l.slice(2))}</li>`;continue}
-    if((m=l.match(/^\d+\.\s+(.*)/))){if(lista!=='ol'){fecha();h+='<ol>';lista='ol'}h+=`<li>${inl(m[1])}</li>`;continue}
-    if(l.startsWith('|')){fecha();const c=l.split('|').slice(1,-1).map(x=>x.trim());if(c.every(x=>/^-+$/.test(x)))continue;h+=`<div class="man-linha">${c.map(inl).join(' · ')}</div>`;continue}
-    fecha();h+=`<p>${inl(l)}</p>`;
-  }
-  fecha();return h;
-}
 async function renderManuais(){
   const {data}=await sb.from('manuais').select('slug,conteudo');
-  MANDATA=Object.fromEntries((data||[]).map(r=>[r.slug,r.conteudo]));
-  $('manuais-lista').innerHTML=MANUAIS.map(([k,t])=>`<details class="man-box"><summary>${t}</summary><div id="man-ver-${k}">${fmtMan(MANDATA[k]||'')}</div>${isAdmin?`<div style="margin-top:10px"><button class="sec" onclick="editarManual('${k}')">Editar</button></div><div id="man-edit-${k}" hidden><textarea id="man-${k}" rows="14" style="width:100%;font:inherit;padding:8px;margin-top:8px">${escMan(MANDATA[k]||'')}</textarea><div style="margin-top:8px"><button onclick="salvarManual('${k}')" style="background:var(--red);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer">Salvar</button></div></div>`:''}</details>`).join('');
+  const m=Object.fromEntries((data||[]).map(r=>[r.slug,r.conteudo]));
+  $('manuais-lista').innerHTML=MANUAIS.map(([k,t])=>`<div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px"><h3 style="margin:0 0 8px;font-size:15px">${t}</h3><textarea id="man-${k}" rows="8" style="width:100%;font:inherit;padding:8px" ${isAdmin?'':'disabled'}>${escMan(m[k]||'')}</textarea>${isAdmin?`<div style="margin-top:8px"><button onclick="salvarManual('${k}')" style="background:var(--red);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer">Salvar</button></div>`:''}</div>`).join('');
 }
-function editarManual(k){const e=$('man-edit-'+k);e.hidden=!e.hidden}
 async function salvarManual(k){
-  const titulo=(MANUAIS.find(x=>x[0]===k)||[k,k])[1];
-  const {error}=await sb.from('manuais').upsert({slug:k,titulo,conteudo:$('man-'+k).value,atualizado_em:new Date().toISOString()});
+  const {error}=await sb.from('manuais').upsert({slug:k,conteudo:$('man-'+k).value,atualizado_em:new Date().toISOString()});
   alert(error?'Erro ao salvar: '+error.message:'Salvo.');
-  if(!error)renderManuais();
 }
 
 /* ---------- navegação ---------- */
