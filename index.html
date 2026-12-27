@@ -71,6 +71,7 @@
     <button data-t="vistoria">Vistoria</button>
     <button data-t="manut">Manutenção</button>
     <button data-t="passagem">Passagem</button>
+    <button data-t="relatorios">Relatórios</button>
     <button data-t="manuais">Manuais</button>
   </nav>
   <main>
@@ -154,6 +155,16 @@
       <h3 style="font-size:15px;color:var(--green);margin:16px 0 8px">Problemas registrados neste turno</h3>
       <div id="pass-lista"></div>
     </section>
+    <section id="relatorios" hidden>
+      <h2>Relatórios</h2>
+      <p style="font-size:13px;color:var(--mut);margin-top:0">Respostas de todos os formulários, por período. Só o admin vê.</p>
+      <div class="row">
+        <label>Formulário <select id="rel-tipo" onchange="renderRelatorios()"><option value="passagens">Passagens de turno</option><option value="saida">Checklist de saída</option><option value="limpeza">Checklist de limpeza</option><option value="vistoria">Vistoria mensal</option><option value="manut">Manutenção</option></select></label>
+        <label>De <input type="date" id="rel-ini" onchange="renderRelatorios()"></label>
+        <label>Até <input type="date" id="rel-fim" onchange="renderRelatorios()"></label>
+      </div>
+      <div id="rel-lista"></div>
+    </section>
     <section id="manuais" hidden>
       <h2>Manuais</h2>
       <p style="color:var(--mut);font-size:14px;margin:0 0 12px">Como funciona cada parte do processo. Só o admin edita.</p>
@@ -176,7 +187,7 @@ const CHK={
 const STATUS=['aberto','em conserto','resolvido'];
 let me=null;
 const $=id=>document.getElementById(id);
-const hoje=()=>new Date().toISOString().slice(0,10);
+const hoje=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const mes=()=>hoje().slice(0,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -220,7 +231,7 @@ function mostrarLogin(){$('tela-login').hidden=false;$('tela-app').hidden=true;$
 let isAdmin=false;
 let podeEditarManual=false;
 const ACESSO={
-  admin:['saida','limpeza','vistoria','manut','passagem','manuais'],
+  admin:['saida','limpeza','vistoria','manut','passagem','relatorios','manuais'],
   recepcao:['vistoria','manut','passagem','manuais'],
   camareira:['saida','limpeza','manut','manuais'],
   manutencao:['manut','manuais']
@@ -267,6 +278,7 @@ function show(t){
   if(t==='vistoria')renderVist();
   if(t==='manut')renderManut();
   if(t==='passagem')renderPassagem();
+  if(t==='relatorios')renderRelatorios();
   if(t==='manuais')renderManuais();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
@@ -387,6 +399,39 @@ async function verFotosPassagem(id){
   const {data:links}=await sb.storage.from('passagem-fotos').createSignedUrls(data.fotos,3600);
   $('fotos-'+id).innerHTML=(links||[]).map((l,i)=>`<div style="margin-top:6px"><a href="${l.signedUrl}" target="_blank">Foto ${i+1}</a></div>`).join('');
 }
+/* ---------- relatórios (só admin) ---------- */
+async function renderRelatorios(){
+  if(!isAdmin)return;
+  const hojeISO=hoje(), primeiroDia=hojeISO.slice(0,8)+'01';
+  if(!$('rel-ini').value)$('rel-ini').value=primeiroDia;
+  if(!$('rel-fim').value)$('rel-fim').value=hojeISO;
+  const tipo=$('rel-tipo').value, ini=$('rel-ini').value, fim=$('rel-fim').value, box=$('rel-lista');
+  box.innerHTML='<p style="color:var(--mut);font-size:14px">Carregando…</p>';
+  let html='';
+  if(tipo==='passagens'){
+    const {data}=await sb.from('passagens').select('*').gte('data',ini).lte('data',fim).order('data',{ascending:false});
+    html=(data||[]).map(p=>`<div class="card"><div><b>${dataBR(p.data)} · ${esc(p.turno)}</b></div>
+      <div style="font-size:13px;margin:4px 0">Saiu: ${esc(p.sai)} · Entrou: ${esc(p.entra)} · ${(p.fotos||[]).length} foto(s)</div>
+      ${PASS_Q.map(([k,t])=>{const r=p.respostas?.[k]||{};return `<div class="man-linha">${esc(t)}<br><b>${esc(r.resp||'—')}</b>${r.texto?' – '+esc(r.texto):''}</div>`}).join('')}
+      <div class="man-linha">Pendências: ${esc(p.respostas?.pendencias||'—')}</div>
+      ${(p.fotos||[]).length?`<button class="sec" onclick="verFotosPassagem(${p.id})">Ver fotos</button><div id="fotos-${p.id}"></div>`:''}</div>`).join('');
+  }else if(tipo==='saida'||tipo==='limpeza'){
+    const {data}=await sb.from('checklist_registros').select('*').eq('tipo',tipo).gte('data',ini).lte('data',fim).order('data',{ascending:false});
+    html=(data||[]).map(r=>{const feitos=r.itens_feitos||[];const faltam=CHK[tipo].filter((_,i)=>!feitos.includes(i));
+      return `<div class="card"><div><b>Suíte ${esc(r.suite)}</b> · ${dataBR(r.data)} · ${feitos.length} de ${CHK[tipo].length} itens · feito por ${esc(r.feito_por||'—')}</div>
+      ${faltam.length?faltam.map(t=>`<div class="man-linha">Não feito: ${esc(t)}</div>`).join(''):'<div class="man-linha">Todos os itens feitos</div>'}</div>`}).join('');
+  }else if(tipo==='vistoria'){
+    const {data}=await sb.from('vistorias').select('*').gte('mes',ini.slice(0,7)).lte('mes',fim.slice(0,7)).order('mes',{ascending:false});
+    html=(data||[]).map(v=>{const probs=Object.entries(v.itens||{}).filter(([,val])=>val==='Problema');
+      return `<div class="card"><div><b>Suíte ${esc(v.suite)}</b> · ${esc(v.mes)} · feito por ${esc(v.feito_por||'—')}</div>
+      ${probs.length?probs.map(([i])=>`<div class="man-linha">Problema: ${esc(CHK.vistoria[i])}</div>`).join(''):'<div class="man-linha">Sem problemas</div>'}</div>`}).join('');
+  }else if(tipo==='manut'){
+    const {data}=await sb.from('chamados').select('*').gte('data',ini).lte('data',fim).order('data',{ascending:false});
+    html=(data||[]).map(cardItem).join('');
+  }
+  box.innerHTML=html||'<p style="color:var(--mut);font-size:14px">Nenhum registro neste período.</p>';
+}
+
 async function renderPassagem(){
   if(!$('pass-data').value)$('pass-data').value=hoje();
   if(!$('pf-perguntas').innerHTML)montarPerguntasPassagem();
